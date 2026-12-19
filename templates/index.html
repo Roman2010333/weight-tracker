@@ -1,0 +1,628 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="mb-4">
+    <h2 class="fw-bold">⚖️ Контроль массы тела</h2>
+    <p class="text-muted">
+        Отслеживайте изменения веса, анализируйте
+        результаты и достигайте целей.
+    </p>
+</div>
+
+<div class="row g-4">
+
+    <!-- Левая колонка -->
+
+    <div class="col-lg-4">
+
+        <!-- Добавление измерения -->
+
+        <div class="card shadow-sm mb-3">
+            <div class="card-body">
+                <h5 class="fw-bold mb-3">Добавить измерение</h5>
+
+                <form method="POST" action="{{ url_for('index') }}">
+
+                    <input type="hidden" name="csrf_token"
+                           value="{{ csrf_token() }}">
+
+                    <div class="mb-3">
+                        <label class="form-label">Вес (кг)</label>
+                        <input type="number" name="weight"
+                               class="form-control"
+                               placeholder="Например, 78.5"
+                               min="20" max="500" step="0.1"
+                               required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Дата измерения</label>
+                        <input type="date" name="date"
+                               class="form-control"
+                               value="{{ today }}"
+                               max="{{ today }}" required>
+                    </div>
+
+                    <button type="submit"
+                            class="btn btn-primary w-100">
+                        Сохранить измерение
+                    </button>
+
+                </form>
+            </div>
+        </div>
+
+        <!-- Параметры пользователя -->
+
+        <div class="card shadow-sm mb-3">
+            <div class="card-body">
+                <h5 class="fw-bold mb-3">Мои параметры</h5>
+
+                <form method="POST"
+                      action="{{ url_for('update_profile') }}">
+
+                    <input type="hidden" name="csrf_token"
+                           value="{{ csrf_token() }}">
+
+                    <div class="mb-3">
+                        <label class="form-label">Рост (см)</label>
+                        <input type="number" name="height"
+                               class="form-control"
+                               min="80" max="250" step="0.1"
+                               value="{{ current_user.height if current_user.height is not none else '' }}">
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Возраст</label>
+                        <input type="number" name="age"
+                               class="form-control"
+                               min="18" max="120" step="1"
+                               value="{{ current_user.age if current_user.age is not none else '' }}">
+                    </div>
+
+                    <button type="submit"
+                            class="btn btn-outline-primary w-100">
+                        Сохранить параметры
+                    </button>
+
+                </form>
+            </div>
+        </div>
+
+        <!-- Индекс массы тела -->
+
+        <div class="card shadow-sm mb-3">
+            <div class="card-body">
+
+                <h5 class="fw-bold mb-3">Индекс массы тела</h5>
+
+                {% if bmi is not none %}
+
+                    <div class="text-center mb-3">
+                        <div class="display-5 fw-bold text-primary">
+                            {{ bmi }}
+                        </div>
+                        <small class="text-muted">
+                            Ваш текущий ИМТ
+                        </small>
+                    </div>
+
+                    <div class="text-center mb-3">
+
+                        {% if current_user.age is not none and current_user.age < 18 %}
+
+                            <span class="badge bg-secondary text-wrap">
+                                {{ bmi_status }}
+                            </span>
+
+                        {% elif bmi < 18.5 %}
+
+                            <span class="badge bg-warning text-dark">
+                                {{ bmi_status }}
+                            </span>
+
+                        {% elif bmi < 25 %}
+
+                            <span class="badge bg-success">
+                                {{ bmi_status }}
+                            </span>
+
+                        {% elif bmi < 30 %}
+
+                            <span class="badge bg-warning text-dark">
+                                {{ bmi_status }}
+                            </span>
+
+                        {% else %}
+
+                            <span class="badge bg-danger">
+                                {{ bmi_status }}
+                            </span>
+
+                        {% endif %}
+
+                    </div>
+
+                    <p class="text-muted small mb-0">
+                        ИМТ — ориентировочный показатель
+                        соотношения массы тела и роста для взрослых.
+                        Он не заменяет медицинскую оценку.
+                    </p>
+
+                {% else %}
+
+                    <p class="text-muted mb-0">
+                        Укажите рост и добавьте измерение веса
+                        для расчёта ИМТ.
+                    </p>
+
+                {% endif %}
+
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Правая колонка -->
+
+    <div class="col-lg-8">
+
+        <!-- Текущий вес -->
+
+        <div class="card shadow-sm mb-3">
+            <div class="card-body">
+
+                <h5 class="fw-bold">Текущий вес</h5>
+
+                {% if current_weight is not none %}
+
+                    <div class="display-5 fw-bold text-primary">
+                        {{ current_weight }} кг
+                    </div>
+
+                    <p class="text-muted small mb-0">
+                        По последнему измерению
+                    </p>
+
+                {% else %}
+
+                    <p class="text-muted mb-0">
+                        Пока нет измерений.
+                    </p>
+
+                {% endif %}
+
+            </div>
+        </div>
+
+        <!-- Статистика веса -->
+
+        <div class="card shadow-sm mb-3">
+            <div class="card-body">
+
+                <h5 class="fw-bold mb-3">📊 Статистика веса</h5>
+
+                <div class="row g-3">
+
+                    {% for period, change in [(7, week_change), (30, month_change)] %}
+
+                        <div class="col-md-6">
+                            <div class="bg-light rounded p-3 h-100">
+
+                                <p class="text-muted small mb-2">
+                                    Изменение за {{ period }} дней
+                                </p>
+
+                                {% if change is none %}
+
+                                    <h3 class="fw-bold mb-1">—</h3>
+
+                                    <p class="small text-muted mb-0">
+                                        Недостаточно измерений
+                                    </p>
+
+                                {% else %}
+
+                                    <h3 class="fw-bold mb-1">
+                                        {{ ("%+.1f"|format(change) if change != 0 else "0.0")|replace(".", ",") }} кг
+                                    </h3>
+
+                                    <p class="small text-muted mb-0">
+
+                                        {% if change < 0 %}
+                                            Вес уменьшился
+                                        {% elif change > 0 %}
+                                            Вес увеличился
+                                        {% else %}
+                                            Вес практически не изменился
+                                        {% endif %}
+
+                                    </p>
+
+                                {% endif %}
+
+                            </div>
+                        </div>
+
+                    {% endfor %}
+
+                </div>
+
+                <p class="text-muted small mt-3 mb-0">
+                    Изменение рассчитывается между первым
+                    и последним доступными измерениями
+                    за выбранный период. Для расчёта нужны
+                    измерения минимум за две разные даты.
+                </p>
+
+            </div>
+        </div>
+
+        <!-- Целевой вес -->
+
+        <div class="card shadow-sm mb-3">
+            <div class="card-body">
+
+                <div class="d-flex justify-content-between
+                            align-items-center mb-3">
+
+                    <h5 class="fw-bold mb-0">🎯 Моя цель</h5>
+
+                    {% if goal %}
+                        <span class="badge bg-primary">
+                            Цель установлена
+                        </span>
+                    {% endif %}
+
+                </div>
+
+                {% if goal %}
+
+                    <div class="row g-2 text-center mb-4">
+
+                        <div class="col-4">
+                            <div class="bg-light rounded p-2">
+                                <small class="text-muted d-block">
+                                    Начальный вес
+                                </small>
+                                <strong>{{ goal.start_weight }} кг</strong>
+                            </div>
+                        </div>
+
+                        <div class="col-4">
+                            <div class="bg-light rounded p-2">
+                                <small class="text-muted d-block">
+                                    Сейчас
+                                </small>
+
+                                <strong>
+                                    {% if current_weight is not none %}
+                                        {{ current_weight }} кг
+                                    {% else %}
+                                        —
+                                    {% endif %}
+                                </strong>
+                            </div>
+                        </div>
+
+                        <div class="col-4">
+                            <div class="bg-light rounded p-2">
+                                <small class="text-muted d-block">
+                                    Цель
+                                </small>
+                                <strong>{{ goal.target_weight }} кг</strong>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    {% if goal_percent is not none %}
+
+                        <div class="d-flex justify-content-between mb-2">
+                            <span class="fw-semibold">Прогресс</span>
+                            <strong>{{ goal_percent }}%</strong>
+                        </div>
+
+                        <div class="progress mb-3" style="height: 18px;">
+
+                            <div class="progress-bar bg-success"
+                                 role="progressbar"
+                                 style="width: {{ goal_percent }}%;"
+                                 aria-valuenow="{{ goal_percent }}"
+                                 aria-valuemin="0"
+                                 aria-valuemax="100">
+                            </div>
+
+                        </div>
+
+                        {% if goal_reached %}
+
+                            <div class="alert alert-success">
+                                🎉 Поздравляем! Цель достигнута!
+                            </div>
+
+                        {% else %}
+
+                            <p class="text-muted">
+                                До цели осталось изменить вес на
+                                <strong>{{ goal_remaining }} кг</strong>.
+                            </p>
+
+                        {% endif %}
+
+                    {% else %}
+
+                        <p class="text-muted">
+                            Добавьте измерение веса,
+                            чтобы увидеть прогресс.
+                        </p>
+
+                    {% endif %}
+
+                {% else %}
+
+                    <p class="text-muted">
+                        Установите желаемый вес,
+                        чтобы отслеживать прогресс.
+                    </p>
+
+                {% endif %}
+
+                <!-- Форма установки цели -->
+
+                {% if current_weight is not none %}
+
+                    <form method="POST"
+                          action="{{ url_for('set_goal') }}">
+
+                        <input type="hidden" name="csrf_token"
+                               value="{{ csrf_token() }}">
+
+                        <label class="form-label">
+                            Желаемый вес (кг)
+                        </label>
+
+                        <div class="input-group mb-3">
+
+                            <input type="number" name="target_weight"
+                                   class="form-control"
+                                   placeholder="Например, 75"
+                                   min="20" max="500" step="0.1"
+                                   value="{{ goal.target_weight if goal else '' }}"
+                                   required>
+
+                            <span class="input-group-text">кг</span>
+
+                        </div>
+
+                        <button type="submit"
+                                class="btn btn-primary w-100">
+
+                            {% if goal %}
+                                Изменить цель
+                            {% else %}
+                                Установить цель
+                            {% endif %}
+
+                        </button>
+
+                    </form>
+
+                    {% if goal %}
+
+                        <p class="small text-muted mt-2">
+                            При изменении цели прогресс
+                            начнётся от текущего веса.
+                        </p>
+
+                    {% endif %}
+
+                {% else %}
+
+                    <div class="alert alert-info mb-0">
+                        Сначала добавьте измерение веса.
+                    </div>
+
+                {% endif %}
+
+                <!-- Удаление цели -->
+
+                {% if goal %}
+
+                    <form method="POST"
+                          action="{{ url_for('remove_goal') }}"
+                          onsubmit="return confirm('Удалить цель?');">
+
+                        <input type="hidden" name="csrf_token"
+                               value="{{ csrf_token() }}">
+
+                        <button type="submit"
+                                class="btn btn-outline-danger w-100 mt-2">
+                            Удалить цель
+                        </button>
+
+                    </form>
+
+                {% endif %}
+
+            </div>
+        </div>
+
+        <!-- График изменения веса -->
+
+        <div class="card shadow-sm mb-3">
+            <div class="card-body">
+
+                <h5 class="fw-bold mb-3">📈 Динамика веса</h5>
+
+                {% if records %}
+
+                    <div style="position: relative; height: 320px;">
+                        <canvas id="weightChart"></canvas>
+                    </div>
+
+                {% else %}
+
+                    <p class="text-muted text-center py-4">
+                        Добавьте измерение, чтобы увидеть график.
+                    </p>
+
+                {% endif %}
+
+            </div>
+        </div>
+
+        <!-- История измерений -->
+
+        <div class="card shadow-sm">
+            <div class="card-body">
+
+                <h5 class="fw-bold mb-3">История измерений</h5>
+
+                <div class="table-responsive">
+
+                    <table class="table table-striped align-middle">
+
+                        <thead>
+                            <tr>
+                                <th>Дата</th>
+                                <th>Вес</th>
+                                <th>Действие</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            {% for record in records %}
+
+                                <tr>
+
+                                    <td>
+                                        {{ record.date.strftime('%d.%m.%Y') }}
+                                    </td>
+
+                                    <td>
+                                        {{ record.weight }} кг
+                                    </td>
+
+                                    <td>
+
+                                        <form method="POST"
+                                              action="{{ url_for('delete_record', id=record.id) }}"
+                                              onsubmit="return confirm('Удалить измерение?');">
+
+                                            <input type="hidden"
+                                                   name="csrf_token"
+                                                   value="{{ csrf_token() }}">
+
+                                            <button type="submit"
+                                                    class="btn btn-outline-danger btn-sm">
+                                                Удалить
+                                            </button>
+
+                                        </form>
+
+                                    </td>
+
+                                </tr>
+
+                            {% else %}
+
+                                <tr>
+                                    <td colspan="3"
+                                        class="text-center text-muted py-4">
+                                        Измерений пока нет
+                                    </td>
+                                </tr>
+
+                            {% endfor %}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            </div>
+        </div>
+
+    </div>
+
+</div>
+
+<!-- Построение графика -->
+
+{% if records %}
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+
+<script>
+
+    // Получаем даты и значения веса
+
+    const dates = [
+        {% for record in records|reverse %}
+            {{ record.date.strftime('%d.%m.%Y')|tojson }},
+        {% endfor %}
+    ];
+
+    const weights = [
+        {% for record in records|reverse %}
+            {{ record.weight|tojson }},
+        {% endfor %}
+    ];
+
+    const canvas = document.getElementById("weightChart");
+
+    if (canvas && typeof Chart !== "undefined") {
+
+        new Chart(canvas, {
+            type: "line",
+
+            data: {
+                labels: dates,
+
+                datasets: [{
+                    label: "Масса тела (кг)",
+                    data: weights,
+                    borderColor: "#0d6efd",
+                    backgroundColor: "rgba(13, 110, 253, 0.1)",
+                    borderWidth: 3,
+                    pointRadius: 5,
+                    pointBackgroundColor: "#0d6efd",
+                    tension: 0.2,
+                    fill: true
+                }]
+            },
+
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+
+                scales: {
+                    y: {
+                        beginAtZero: false,
+                        title: {
+                            display: true,
+                            text: "Вес (кг)"
+                        }
+                    },
+
+                    x: {
+                        title: {
+                            display: true,
+                            text: "Дата"
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+</script>
+
+{% endif %}
+
+{% endblock %}

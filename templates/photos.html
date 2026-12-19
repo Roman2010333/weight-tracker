@@ -1,0 +1,210 @@
+
+{% extends "base.html" %}
+{% block content %}
+
+<div class="mb-4">
+    <h2 class="fw-bold">📸 Фотодневник</h2>
+    <p class="text-muted">
+        Сохраняйте фотографии и наблюдайте за изменениями своего тела.
+    </p>
+</div>
+
+<div class="row g-4">
+
+    <!-- Загрузка фотографии -->
+    <div class="col-lg-4">
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-4">
+
+                <h4 class="mb-3">Добавить фотографию</h4>
+
+                <form method="POST" action="{{ url_for('photos') }}"
+                      enctype="multipart/form-data" id="photoForm">
+
+                    <input type="hidden" name="csrf_token"
+                           value="{{ csrf_token() }}">
+
+                    <div class="mb-3">
+                        <label for="photo" class="form-label fw-semibold">
+                            Выберите фотографию
+                        </label>
+
+                        <input type="file" name="photo" id="photo"
+                               class="form-control"
+                               accept="image/jpeg,image/png,image/webp"
+                               required>
+
+                        <div class="form-text">
+                            Форматы JPG, PNG и WEBP.
+                            Максимальный размер запроса — 10 МБ.
+                        </div>
+                    </div>
+
+                    <div id="previewContainer" class="mb-3 d-none">
+                        <p class="small text-muted mb-2">
+                            Предварительный просмотр:
+                        </p>
+
+                        <img id="imagePreview"
+                             alt="Предварительный просмотр"
+                             class="img-fluid rounded border"
+                             style="max-height: 250px; width: 100%; object-fit: contain;">
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="photoDate" class="form-label fw-semibold">
+                            Дата фотографии
+                        </label>
+
+                        <input type="date" name="date" id="photoDate"
+                               class="form-control"
+                               value="{{ today }}" max="{{ today }}" required>
+                    </div>
+
+                    <div id="photoError" class="alert alert-danger d-none"
+                         role="alert"></div>
+
+                    <button type="submit" class="btn btn-primary w-100">
+                        Загрузить фотографию
+                    </button>
+
+                </form>
+            </div>
+        </div>
+
+        <div class="card shadow-sm border-0 mt-3">
+            <div class="card-body">
+                <h6 class="fw-semibold">🔒 Конфиденциальность</h6>
+                <p class="text-muted small mb-0">
+                    Фотографии доступны только владельцу аккаунта.
+                    Для просмотра необходимо авторизоваться.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Галерея фотографий -->
+    <div class="col-lg-8">
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-4">
+
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h4 class="mb-0">Мои фотографии</h4>
+                    <span class="badge bg-primary">{{ photos|length }}</span>
+                </div>
+
+                {% if photos %}
+                    <div class="row g-3">
+
+                        {% for photo in photos %}
+                            <div class="col-sm-6 col-xl-4">
+                                <div class="card h-100 shadow-sm">
+
+                                    <a href="{{ url_for('private_photo', photo_id=photo.id) }}"
+                                       target="_blank" rel="noopener noreferrer">
+
+                                        <img src="{{ url_for('private_photo', photo_id=photo.id) }}"
+                                             alt="Фото от {{ photo.date.strftime('%d.%m.%Y') }}"
+                                             class="card-img-top"
+                                             loading="lazy"
+                                             style="height: 210px; object-fit: cover; cursor: zoom-in;">
+                                    </a>
+
+                                    <div class="card-body">
+
+                                        <p class="text-center text-muted small mb-3">
+                                            {{ photo.date.strftime('%d.%m.%Y') }}
+                                        </p>
+
+                                        <form method="POST"
+                                              action="{{ url_for('delete_photo', id=photo.id) }}"
+                                              onsubmit="return confirm('Удалить фотографию?');">
+
+                                            <input type="hidden" name="csrf_token"
+                                                   value="{{ csrf_token() }}">
+
+                                            <button type="submit"
+                                                    class="btn btn-outline-danger btn-sm w-100">
+                                                Удалить
+                                            </button>
+                                        </form>
+
+                                    </div>
+                                </div>
+                            </div>
+                        {% endfor %}
+
+                    </div>
+
+                {% else %}
+
+                    <div class="text-center py-5">
+                        <div class="mb-3" style="font-size: 54px;">📷</div>
+                        <h5>Фотографий пока нет</h5>
+                        <p class="text-muted">
+                            Добавьте первую фотографию,
+                            чтобы начать вести фотодневник.
+                        </p>
+                    </div>
+
+                {% endif %}
+
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    const photo = document.getElementById("photo");
+    const preview = document.getElementById("imagePreview");
+    const container = document.getElementById("previewContainer");
+    const error = document.getElementById("photoError");
+
+    function checkPhoto() {
+        const file = photo.files[0];
+        let message = "";
+
+        if (!file) {
+            message = "Выберите фотографию.";
+        } else if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+            message = "Допустимые форматы: JPG, PNG и WEBP.";
+        } else if (file.size > 10 * 1024 * 1024) {
+            message = "Размер файла превышает 10 МБ.";
+        }
+
+        error.textContent = message;
+        error.classList.toggle("d-none", message === "");
+
+        return message === "";
+    }
+
+    photo.addEventListener("change", function() {
+        container.classList.add("d-none");
+        preview.removeAttribute("src");
+
+        if (checkPhoto()) {
+            const reader = new FileReader();
+
+            reader.onload = function(event) {
+                preview.src = event.target.result;
+                container.classList.remove("d-none");
+            };
+
+            reader.onerror = function() {
+                error.textContent = "Не удалось открыть фотографию.";
+                error.classList.remove("d-none");
+            };
+
+            reader.readAsDataURL(photo.files[0]);
+        }
+    });
+
+    document.getElementById("photoForm").addEventListener("submit", function(event) {
+        if (!checkPhoto()) {
+            event.preventDefault();
+        }
+    });
+</script>
+
+{% endblock %}
